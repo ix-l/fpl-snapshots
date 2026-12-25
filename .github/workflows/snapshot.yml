@@ -1,0 +1,33 @@
+name: FPL snapshot
+
+on:
+  schedule:
+    - cron: "17 * * * *"          # hourly; the script only saves when a window before the deadline is due
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Save a snapshot now, whatever the time to the deadline"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Save a snapshot if one is due
+        run: python3 snapshot.py ${{ inputs.force && '--force' || '' }}
+      - name: Commit it
+        run: |
+          git config user.name "fpl-snapshot"
+          git config user.email "fpl-snapshot@users.noreply.github.com"
+          git add snapshots
+          git diff --cached --quiet || (git commit -m "snapshot $(date -u +%Y-%m-%dT%H:%MZ)" && git push)
